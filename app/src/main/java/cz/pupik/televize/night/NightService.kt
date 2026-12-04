@@ -75,6 +75,7 @@ class NightService : AccessibilityService() {
     private var sleepFrom = 1f
     private var sleepMin = 0
     private var foreground = ""
+    private val overlayPkgs = setOf("com.android.systemui", "com.sony.dtv.sonysystemservice", "android", "com.android.tv.settings.overlay")
     private var blueDown = false
     private val redirects = ArrayList<Long>()
 
@@ -488,7 +489,8 @@ class NightService : AccessibilityService() {
     override fun onAccessibilityEvent(e: AccessibilityEvent) {
         if (e.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = e.packageName?.toString() ?: return
-        if (pkg == "com.android.systemui") return
+        // systémová okna (lišta hlasitosti Sony, dialogy) nejsou „co se pouští“ – jinak Domácnost psala „Pouští SonySystemService“
+        if (pkg in overlayPkgs) return
         foreground = pkg
         lastSeen = pkg + " / " + (e.className ?: "")
         if (pkg in stockHome && prefs.takeHome) {
