@@ -366,6 +366,7 @@ class NightService : AccessibilityService() {
             .put("sleepEnd", sleepEnd)
             .put("sleepMin", sleepMin)
             .put("vol", vol)
+            .put("volMax", (getSystemService(AUDIO_SERVICE) as AudioManager).getStreamMaxVolume(AudioManager.STREAM_MUSIC))
             .put("muted", muted)
             .put("apps", apps)
             .put("ver", cz.pupik.televize.BuildConfig.VERSION_CODE)
