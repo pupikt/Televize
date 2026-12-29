@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         ui.reloadApps()
         ui.loadWeather()
         ui.checkUpdate()
+        ui.lowDisk = cz.pupik.televize.night.Udrzba.disk().low
     }
 
     override fun onPause() {

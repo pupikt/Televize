@@ -177,6 +177,7 @@ fun SettingsScreen(ui: Ui) {
                 if (msg.isNotEmpty()) { Spacer(Modifier.height(8.dp)); BasicText(msg, style = ts(15.sp, 600, C.cyan)) }
             }
         }
+        item { UdrzbaSection(ui) }
         item {
             val running = cz.pupik.televize.night.NightService.instance != null
             Section("Záznam služby", if (running) "Služba běží." else "Služba teď neběží.") {
@@ -199,6 +200,41 @@ fun SettingsScreen(ui: Ui) {
                 if (ui.updateMsg.isNotEmpty()) { Spacer(Modifier.height(8.dp)); BasicText(ui.updateMsg, style = ts(15.sp, 600, C.cyan)) }
             }
         }
+    }
+}
+
+/** Údržba: stav úložiště, úklid, zkouška restartu. */
+@Composable
+private fun UdrzbaSection(ui: Ui) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val p = ui.prefs
+    var on by remember { mutableStateOf(p.udrzba) }
+    var msg by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf(false) }
+    val disk = remember(msg) { cz.pupik.televize.night.Udrzba.disk() }
+    val day = java.text.SimpleDateFormat("d. M. H:mm", java.util.Locale("cs", "CZ"))
+    Section(
+        "Údržba",
+        (if (on) "Po vypnutí telky se ukončí appky na pozadí" + (if (p.restartOk) " a jednou týdně se telka v 10 dopoledne sama restartuje a zase usne." else ". Týdenní restart se zapne, až ho jednou vyzkoušíš tlačítkem dole a telka po něm sama zhasne.") else "Vypnutá."),
+    ) {
+        val d = cz.pupik.televize.night.Udrzba.uptimeDays().toInt()
+        BasicText("Úložiště: ${disk.text}${if (disk.low) " – dochází místo" else ""}  ·  bez restartu: ${if (d == 0) "méně než den" else "$d ${if (d == 1) "den" else if (d < 5) "dny" else "dní"}"}", style = ts(15.sp, 650, if (disk.low) C.pink else C.text))
+        if (p.cleanAt > 0) BasicText("Naposledy uklizeno ${day.format(java.util.Date(p.cleanAt))}: ${p.cleanMsg}", style = ts(14.sp, 500, C.faint))
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            PillButton("check", if (busy) "Uklízím…" else "Uklidit teď", !busy) {
+                if (!busy) { busy = true; scope.launch { msg = "Hotovo: " + withContext(Dispatchers.IO) { runCatching { cz.pupik.televize.night.Udrzba.clean(ctx, "") }.getOrDefault("nepovedlo se") }; busy = false } }
+            }
+            PillButton("down", "Úložiště telky") { ui.openStorage() }
+            PillButton("power", if (ask) "Ano, restartovat" else "Vyzkoušet restart") {
+                if (!ask) { ask = true; msg = "Telka se restartuje a asi do tří minut sama zhasne. Na ovladač zatím nesahej. Potvrď ještě jednou." }
+                else { ask = false; msg = "Restartuju…"; cz.pupik.televize.night.Udrzba.restart(ctx, false) { e -> if (e != null) scope.launch { msg = "Telka restart odmítla ($e)" } } }
+            }
+            PillButton("moon", if (on) "Vypnout" else "Zapnout") { on = !on; p.udrzba = on }
+        }
+        if (msg.isNotEmpty()) { Spacer(Modifier.height(8.dp)); BasicText(msg, style = ts(15.sp, 600, C.cyan)) }
     }
 }
 

@@ -68,6 +68,33 @@ class Prefs(ctx: Context) {
         set(v) = p.edit().putString("irccCookie", v).putLong("irccCookieAt", System.currentTimeMillis()).apply()
     val irccCookieAt: Long get() = p.getLong("irccCookieAt", 0)
 
+    /** Údržba: zapnutá?, kdy a jak dopadl úklid, kdy zhasla obrazovka, restart (čeká / automatický / už jednou vyšel). */
+    var udrzba: Boolean
+        get() = p.getBoolean("udrzba", true)
+        set(v) = p.edit().putBoolean("udrzba", v).apply()
+    var cleanAt: Long
+        get() = p.getLong("cleanAt", 0)
+        set(v) = p.edit().putLong("cleanAt", v).apply()
+    var cleanMsg: String
+        get() = p.getString("cleanMsg", "")!!
+        set(v) = p.edit().putString("cleanMsg", v).apply()
+    var cacheAt: Long
+        get() = p.getLong("cacheAt", 0)
+        set(v) = p.edit().putLong("cacheAt", v).apply()
+    var offAt: Long
+        get() = p.getLong("offAt", 0)
+        set(v) = p.edit().putLong("offAt", v).apply()
+    // commit(): telka se hned potom restartuje, zápis musí být na disku
+    var restartAt: Long
+        get() = p.getLong("restartAt", 0)
+        set(v) { p.edit().putLong("restartAt", v).commit() }
+    var restartAuto: Boolean
+        get() = p.getBoolean("restartAuto", false)
+        set(v) { p.edit().putBoolean("restartAuto", v).commit() }
+    var restartOk: Boolean
+        get() = p.getBoolean("restartOk", false)
+        set(v) = p.edit().putBoolean("restartOk", v).apply()
+
     var weatherCache: String?
         get() = p.getString("wcache", null)
         set(v) = p.edit().putString("wcache", v).apply()

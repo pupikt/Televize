@@ -115,8 +115,30 @@ class NightService : AccessibilityService() {
         apply()
         Link.start(this)
         registerReceiver(screen, IntentFilter().apply {
-            addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Udrzba.ACTION)
         })
+        Udrzba.schedule(this)
+        if (Udrzba.afterBoot(this)) {
+            // náš týdenní restart → obrazovku hned zatemnit a telku zase uspat, pokud mezitím nikdo nevzal ovladač
+            dark = true; level = 0f; apply()
+            h.postDelayed(backToSleep, 45_000)
+        }
+    }
+
+    private var dark = false
+    private var sleepTries = 0
+    /** Po našem restartu: uspat, a když telka nezhasne, zkoušet to znovu (6× po 20 s). Obraz je celou dobu černý. */
+    private val backToSleep: Runnable = object : Runnable {
+        override fun run() {
+            if (!dark) return
+            if (sleepTries++ < 6) { powerOff(); h.postDelayed(this, 20_000) }
+            else { dark = false; Udrzba.sleptAfterBoot(this@NightService, false) }
+        }
+    }
+    /** Někdo vzal ovladač → po restartu nezhasínat. */
+    private fun wake() {
+        if (!dark) return
+        dark = false; h.removeCallbacks(backToSleep); level = 1f; apply()
     }
 
     override fun onDestroy() {
@@ -228,11 +250,14 @@ class NightService : AccessibilityService() {
                     // Telka zhasla → po zapnutí ať je obraz zase normální.
                     h.removeCallbacks(sleepTick)
                     sleepEnd = 0; sleepMin = 0
+                    if (dark) { dark = false; h.removeCallbacks(backToSleep); Udrzba.sleptAfterBoot(this@NightService, true) }
                     if (level < 0.05f) { level = 1f; prefs.level = 1f }
                     apply()
+                    Udrzba.onScreenOff(this@NightService, foreground)
                 }
+                Udrzba.ACTION -> Udrzba.onAlarm(this@NightService)
                 Intent.ACTION_SCREEN_ON -> {
-                    if (System.currentTimeMillis() - prefs.levelAt > 6 * 3600_000L && level < 1f) {
+                    if (!dark && System.currentTimeMillis() - prefs.levelAt > 6 * 3600_000L && level < 1f) {
                         level = 1f; apply()
                     }
                 }
@@ -377,6 +402,8 @@ class NightService : AccessibilityService() {
             .put("irccInfo", irccInfo ?: JSONObject.NULL)
             .put("irccWhy", irccWhy ?: JSONObject.NULL)
             .put("irccPair", irccPair ?: if (prefs.irccCookie.isNotBlank()) "ok" else JSONObject.NULL)
+            // zdraví telky (zaokrouhlené, ať se stav nemění každou chvíli)
+            .put("udrzba", Udrzba.disk().let { d -> JSONObject().put("free", Math.round(d.free / 1e8) / 10.0).put("total", Math.round(d.total / 1e8) / 10.0).put("days", Udrzba.uptimeDays().toInt()).put("clean", prefs.cleanAt / 1000).put("msg", prefs.cleanMsg).put("restartOk", prefs.restartOk) })
             .put("ip", Bravia.hosts().firstOrNull { it != "127.0.0.1" } ?: JSONObject.NULL)
             .put("ircc", ircc ?: if (prefs.psk.isBlank()) "nopsk" else JSONObject.NULL)
     }
@@ -430,6 +457,7 @@ class NightService : AccessibilityService() {
     private fun runOnMain(c: JSONObject) {
         val t = c.optString("t")
         prefs.log("z Domácnosti: $t")
+        if (t != "toast") wake()
         val am = getSystemService(AUDIO_SERVICE) as AudioManager
         runCatching {
             when (t) {
@@ -464,6 +492,7 @@ class NightService : AccessibilityService() {
 
     // ---------- tlačítka a Domů ----------
     override fun onKeyEvent(e: KeyEvent): Boolean {
+        wake()
         if (e.keyCode == KeyEvent.KEYCODE_HOME && prefs.takeHome) {
             lastHomeKey = System.currentTimeMillis()
             if (e.action == KeyEvent.ACTION_UP) { prefs.log("Domů (z $foreground)"); goHome() }

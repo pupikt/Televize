@@ -147,6 +147,12 @@ class Ui(private val ctx: Context, private val scope: CoroutineScope) {
         runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 
+    /** Obrazovka Úložiště v nastavení telky (tam jde smazat mezipaměť všech appek naráz). */
+    fun openStorage() {
+        runCatching { ctx.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { openTvSettings() }
+    }
+    var lowDisk by mutableStateOf(false)
+
     fun openTvSettings() {
         runCatching { ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }

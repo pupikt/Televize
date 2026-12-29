@@ -20,6 +20,29 @@ object Bravia {
         c.responseCode == 200 && !body.contains("\"error\"")
     }.getOrDefault(false)
 
+    /** Restart telky (requestReboot na /sony/system). Kód 200 = telka ho přijala. */
+    fun reboot(psk: String, cookie: String): Result {
+        var last = Result(-1, "nic neodpovídá")
+        for (host in listOfNotNull(goodHost) + hosts().filter { it != goodHost }) {
+            val r = runCatching {
+                val c = URL("http://$host/sony/system").openConnection() as HttpURLConnection
+                c.requestMethod = "POST"; c.doOutput = true
+                c.connectTimeout = 2000; c.readTimeout = 8000
+                c.setRequestProperty("Content-Type", "application/json")
+                if (cookie.isNotBlank()) c.setRequestProperty("Cookie", cookie) else if (psk.isNotBlank()) c.setRequestProperty("X-Auth-PSK", psk)
+                c.outputStream.use { it.write("{\"method\":\"requestReboot\",\"id\":10,\"params\":[],\"version\":\"1.0\"}".toByteArray()) }
+                val rc = c.responseCode
+                val t = (if (rc < 400) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                // Sony vrací i odmítnutí jako HTTP 200 s "error":[403,"Forbidden"]
+                val err = Regex("\"error\"\\s*:\\s*\\[\\s*(\\d+)").find(t)?.groupValues?.get(1)?.toIntOrNull()
+                Result(err ?: rc, "$host: ${err ?: rc} ${t.take(100).replace(Regex("\\s+"), " ")}")
+            }.getOrElse { Result(-1, "$host: ${it.javaClass.simpleName} ${it.message ?: ""}".take(140)) }
+            if (r.code == 200) return r
+            if (last.code == -1 || r.code != -1) last = r
+        }
+        return last
+    }
+
     /** Kódy tlačítek ovladače Sony (IRCC). */
     val KEYS = mapOf(
         "up" to "AAAAAQAAAAEAAAB0Aw==",

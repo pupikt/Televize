@@ -170,6 +170,7 @@ private fun StatusLine(ui: Ui, now: Date, mod: Modifier) {
         if (n.sleepEnd > 0) add("usne za ${((n.sleepEnd - now.time).coerceAtLeast(0) / 60_000 + 1)} min")
         else if (n.level < 0.999f) add("jas ${Math.round(n.level * 100)} %")
         if (!ui.accOn) add("ztlumení a tlačítko Domů zapni ve Večer")
+        if (ui.lowDisk) add("v telce dochází místo – Nastavení → Údržba")
         if (ui.update != null) add("je tu nová verze")
     }
     if (parts.isEmpty()) return

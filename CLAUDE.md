@@ -67,6 +67,13 @@ Paměť projektu. Přečti celé na začátku práce a po větší změně sem p
 - Klidový režim: obraz se pomalu přibližuje a vrací. Ovládací centrum z boku (nabídnutý bod 5) zatím není.
 - Ověřeno sestavením a náhledy Paparazzi, **na telce zatím neviděno** (plynulost!). Náhledy: kopie projektu + plugin `app.cash.paparazzi` 1.3.5.
 
+## Údržba (29. 12. 2026, Tom: „ať to samo smaže vše nepotřebné“)
+- Android 9 je pro tuhle telku konec, novější neinstalovat. Obyčejná appka **nesmí mazat mezipaměť cizích appek**; ručně: Nastavení telky → Úložiště → Data v mezipaměti.
+- `night/Udrzba.kt`: po zhasnutí telky (nejvýš 1× za 16 h) `killBackgroundProcesses` appek s dlaždicí (kromě právě puštěné, systému a Sony – `KEEP`), při málu místa nebo 1× týdně si řekne systému o volné místo (`allocateBytes` → systém sám smaže část mezipamětí). Povolení `KILL_BACKGROUND_PROCESSES`, `WAKE_LOCK`.
+- **Týdenní restart v 10:00 dopoledne, NE v noci** (telka je v ložnici a po restartu se rozsvítí): `requestReboot` přes IP control s cookie ze spárování; jen když běží > 6 dní, je zhasnutá ≥ 45 min a **při ruční zkoušce telka po restartu sama zhasla** (`restartOk`; Tom: „když se sama rozsvítí, zůstane zaplá? to je nahovno“). Po startu se obraz hned zatemní, po 45 s se telka uspí (až 6 pokusů po 20 s); když nezhasne, týdenní restart se sám vypne; stisk ovladače nebo příkaz z mobilu to zruší (`wake`).
+- Nastavení → **Údržba**: úložiště, dny bez restartu, Uklidit teď, Úložiště telky, Vyzkoušet restart, vypínač. Málo místa = hláška na hlavní obrazovce. Do Domácnosti se ve stavu posílá `udrzba {free, total, days, clean, msg, restartOk}` (čte se `GET /api/tv/stav`).
+- Na telce zatím neověřeno: jestli Sony restart přijme, jestli budík v 10:00 telku ve spánku probudí a co se po restartu rozsvítí.
+
 ## Instalace u Toma
 1. Na telce z Obchodu Play appka **Downloader** (AFTVnews).
 2. Povolit jí instalaci neznámých aplikací (zeptá se sama).
