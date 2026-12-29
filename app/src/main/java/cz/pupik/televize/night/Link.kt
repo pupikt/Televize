@@ -47,6 +47,16 @@ object Link {
         thread = null; h = null; svc = null
     }
 
+    @Volatile private var wokeAt = 0L
+    @Volatile private var goingOff = false
+    private fun justWoke() = android.os.SystemClock.elapsedRealtime() - wokeAt < 30_000
+
+    /** Obrazovka se rozsvítila / zhasla → ozvat se Domácnosti hned, nečekat na další kolo. */
+    fun screen(on: Boolean) {
+        if (on) { wokeAt = android.os.SystemClock.elapsedRealtime(); goingOff = false } else goingOff = true
+        h?.removeCallbacks(tick); h?.post(tick)
+    }
+
     /** Nový kód pro spárování – ukáže se v Nastavení, Tom ho napíše v Domácnosti. */
     fun startPairing(ctx: Context) {
         val p = Prefs(ctx)
@@ -82,10 +92,17 @@ object Link {
         val token = prefs.linkToken
         if (token.isBlank()) return 10_000
         val pm = s.getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (goingOff) {
+            // poslední vzkaz před spaním: „jsem vypnutá“ (když se nestihne, server to pozná do 45 s)
+            goingOff = false
+            runCatching { post("/api/tv/sync", s.snapshot().put("screen", false).toString(), token) }
+            return 15_000
+        }
         if (!pm.isInteractive) return 15_000 // telka zhasnutá – nic neposílat
         val (code, body) = runCatching { post("/api/tv/sync", s.snapshot().toString(), token) }.getOrElse {
             state.value = state.value.copy(ok = false, error = "Bez spojení s Domácností")
-            return 10_000
+            // po probuzení se Wi-Fi teprve připojuje → zkoušet rychle
+            return if (justWoke()) 600 else 10_000
         }
         if (code == 401) {
             // ještě nespárováno (čeká se na kód), nebo Tom telku v Domácnosti odpojil
@@ -108,7 +125,7 @@ object Link {
     private fun post(path: String, json: String, token: String?): Pair<Int, String> {
         val c = URL(SERVER + path).openConnection() as HttpURLConnection
         c.requestMethod = "POST"; c.doOutput = true
-        c.connectTimeout = 8000; c.readTimeout = 10_000
+        c.connectTimeout = if (justWoke()) 2500 else 8000; c.readTimeout = 10_000
         c.setRequestProperty("Content-Type", "application/json")
         c.setRequestProperty("User-Agent", "Televize/${BuildConfig.VERSION_CODE}")
         if (token != null) c.setRequestProperty("X-TV-Key", token)

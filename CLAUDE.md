@@ -56,6 +56,7 @@ Paměť projektu. Přečti celé na začátku práce a po větší změně sem p
   - **Dobrou noc** (jen v ovladači v Domácnosti, ne jinde): příkaz `goodnight` → jas 20 % + usínání 60 min + ukazatel „☾ Dobrou noc“.
   - **Pruh „Doma“** (`HouseStrip`) – 10. 11. 2026 nahrazen domečkem (viz Vzhled v3). Data dál z `Link.house` → `POST /api/tv/dum` (X-TV-Key) = stejný souhrn jako widget (mezipaměť 4 min), každé 2 min, jen když je telka propojená.
   - (5 = telka ve widgetu – jen na straně Domácnosti.)
+- **Po rozsvícení se telka ozve hned** (`Link.screen`, 29. 12. 2026 – dřív až za 10–15 s), 30 s po probuzení zkouší spojení každých 0,6 s (Wi‑Fi se teprve připojuje); při zhasnutí pošle `screen: false`.
 - **Rychlý režim**: když sync vrátí `fast: true` (v mobilu je otevřená stránka Televize), další dotaz za 250 ms, jinak 3 s.
 
 ## Vzhled v4 – dům na pozadí, styl Apple TV (29. 12. 2026, Tom: „nestálo by za hřích ho zlepšit?“ → návrh schválil)

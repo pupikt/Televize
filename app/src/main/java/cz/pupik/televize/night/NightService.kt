@@ -253,10 +253,12 @@ class NightService : AccessibilityService() {
                     if (dark) { dark = false; h.removeCallbacks(backToSleep); Udrzba.sleptAfterBoot(this@NightService, true) }
                     if (level < 0.05f) { level = 1f; prefs.level = 1f }
                     apply()
+                    Link.screen(false)
                     Udrzba.onScreenOff(this@NightService, foreground)
                 }
                 Udrzba.ACTION -> Udrzba.onAlarm(this@NightService)
                 Intent.ACTION_SCREEN_ON -> {
+                    Link.screen(true)
                     if (!dark && System.currentTimeMillis() - prefs.levelAt > 6 * 3600_000L && level < 1f) {
                         level = 1f; apply()
                     }
