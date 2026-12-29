@@ -30,6 +30,10 @@ import cz.pupik.televize.ui.SettingsScreen
 import cz.pupik.televize.ui.Ui
 import cz.pupik.televize.ui.WeatherFx
 import cz.pupik.televize.ui.EveningTint
+import cz.pupik.televize.ui.DumBg
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.graphicsLayer
 
 class MainActivity : ComponentActivity() {
     private lateinit var ui: Ui
@@ -40,13 +44,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             LaunchedEffect(Unit) { NightService.state.collect { ui.night = it } }
             Box(Modifier.fillMaxSize()) {
-                val tint = when {
-                    ui.nightOpen || ui.screen != Screen.Home -> C.indigo
-                    else -> ui.focused?.tint ?: C.indigo
-                }
-                Aurora(ui.aurora, tint, calm = if (ui.screen != Screen.Home || ui.nightOpen) 1f else 0f)
-                // živé počasí v pozadí (déšť, sníh, bouřka, slunce, mraky, mlha)
-                WeatherFx(ui.weather, ui.aurora)
+                val home = ui.screen == Screen.Home
+                val dum = ui.obraz != null
+                // dům z makety (jen na hlavní obrazovce); bez propojení s Domácností a v nastavení polární záře jako dřív
+                val vis by animateFloatAsState(if (home && dum) 1f else 0f, tween(700), label = "dum")
+                if (vis < 0.999f) Aurora(ui.aurora, if (ui.nightOpen || !home) C.indigo else ui.focused?.tint ?: C.indigo, calm = if (!home || ui.nightOpen) 1f else 0f)
+                if (vis > 0.001f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = vis }) { DumBg(ui) }
+                // živé počasí (déšť, sníh, bouřka, mlha) – podle Domácnosti, stejně jako v maketě
+                WeatherFx(ui.weather, ui.aurora, ui.obraz?.pada, dum && home)
                 // klidový režim po 2 minutách bez ovladače
                 LaunchedEffect(Unit) {
                     while (true) {
@@ -70,7 +75,7 @@ class MainActivity : ComponentActivity() {
                 }
                 NightSheet(ui)
                 // večerní nálada: po západu slunce teplejší a tmavší obrazovka
-                EveningTint(ui.weather)
+                EveningTint(ui.weather, if (home && dum) 0.35f else 1f)
             }
             BackHandler(ui.nightOpen || ui.screen != Screen.Home) {
                 if (ui.nightOpen) ui.nightOpen = false else ui.screen = Screen.Home
@@ -85,16 +90,23 @@ class MainActivity : ComponentActivity() {
             if (event.action == KeyEvent.ACTION_UP) ui.idle = false
             return true
         }
+        if (event.action == KeyEvent.ACTION_DOWN && event.keyCode in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT) ui.moves++
         return super.dispatchKeyEvent(event)
     }
 
     override fun onResume() {
         ui.lastKey = System.currentTimeMillis(); ui.idle = false; ui.launching = null
+        ui.moves = 0; ui.brand = null; ui.resumed = true
         super.onResume()
         ui.accOn = NightService.isEnabled(this)
         ui.reloadApps()
         ui.loadWeather()
         ui.checkUpdate()
+    }
+
+    override fun onPause() {
+        ui.resumed = false
+        super.onPause()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -103,5 +115,6 @@ class MainActivity : ComponentActivity() {
         ui.nightOpen = false
         ui.screen = Screen.Home
         ui.homeFocusTick++
+        ui.moves = 0; ui.brand = null
     }
 }

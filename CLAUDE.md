@@ -58,6 +58,15 @@ Paměť projektu. Přečti celé na začátku práce a po větší změně sem p
   - (5 = telka ve widgetu – jen na straně Domácnosti.)
 - **Rychlý režim**: když sync vrátí `fast: true` (v mobilu je otevřená stránka Televize), další dotaz za 250 ms, jinak 3 s.
 
+## Vzhled v4 – dům na pozadí, styl Apple TV (29. 12. 2026, Tom: „nestálo by za hřích ho zlepšit?“ → návrh schválil)
+- **Pozadí = Tomův dům z makety** (`ui/Dum.kt`, `DumBg`): obrázky 1920×1080 posílá Domácnost (`worker/obraz.ts`, `worker/dum/*.webp`) jen spárované telce (`POST /api/tv/obraz/<id>`, `X-TV-Key`). **Tohle repo je veřejné → obrázky domu sem nikdy nedávat** (ani do náhledů). Telka je má uložené v `filesDir/dum` (název `<id>-<verze>`; po překreslení zvýšit `v` v `obrazTelky`), po odpojení se smažou.
+- `/api/tv/dum` (každých 30 s, jen když je hlavní obrazovka vidět) vrací `obraz {id, v, okna, pada}`: období z/j/l/p/x (x = sníh na zemi) + d1/d0/s1/n1/n0; `okna` = výřezy místností, kde se podle Apple Domácnosti svítí (vrstva `okna.webp`); `pada` = co venku padá (`WeatherFx` nad obrázkem). Stejné počasí jako maketa (Open-Meteo pro polohu, mezipaměť 10 min – je to předpověď, ne čidlo). Hoří hořák = kouř z komína.
+- Bez propojení / v nastavení zůstává polární záře (`Aurora`).
+- **Appka přes celou obrazovku**: po pohybu ovladačem a 0,4 s na appce se obrazovka přelije do její barvy + velké logo (`logo_*.png` z `tools/tiles.py`); po 9 s klidu a při otevření je vidět dům (`ui.moves`, `ui.brand`).
+- Hodiny + datum + jeden řádek „co se doma děje“ (`StatusLine`), počasí = pilulka, po najetí předpověď po hodinách, dole lišta `Rail` (appky + Večer, Všechny aplikace, Nastavení, nová verze). Domeček `HouseMini` a starý `Dock` odstraněné.
+- Klidový režim: obraz se pomalu přibližuje a vrací. Ovládací centrum z boku (nabídnutý bod 5) zatím není.
+- Ověřeno sestavením a náhledy Paparazzi, **na telce zatím neviděno** (plynulost!). Náhledy: kopie projektu + plugin `app.cash.paparazzi` 1.3.5.
+
 ## Instalace u Toma
 1. Na telce z Obchodu Play appka **Downloader** (AFTVnews).
 2. Povolit jí instalaci neznámých aplikací (zeptá se sama).

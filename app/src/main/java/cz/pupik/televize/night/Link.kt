@@ -126,6 +126,21 @@ object Link {
         return if (code == 200) runCatching { JSONObject(body) }.getOrNull() else null
     }
 
+    /** Obrázek domu na pozadí hlavní obrazovky (webp) – vydá ho jen spárované telce. */
+    fun obraz(ctx: Context, id: String): ByteArray? {
+        val token = Prefs(ctx).linkToken
+        if (token.isBlank() || !Regex("[a-z0-9]{1,8}").matches(id)) return null
+        return runCatching {
+            val c = URL("$SERVER/api/tv/obraz/$id").openConnection() as HttpURLConnection
+            c.requestMethod = "POST"; c.doOutput = true
+            c.connectTimeout = 8000; c.readTimeout = 20_000
+            c.setRequestProperty("X-TV-Key", token)
+            c.setRequestProperty("User-Agent", "Televize/${BuildConfig.VERSION_CODE}")
+            c.outputStream.use { it.write("{}".toByteArray()) }
+            if (c.responseCode == 200) c.inputStream.use { it.readBytes() } else null
+        }.getOrNull()
+    }
+
     private fun sha(t: String) = MessageDigest.getInstance("SHA-256").digest(t.toByteArray()).joinToString("") { "%02x".format(it) }
 
     /** Hlasitost v % (Sony: STREAM_MUSIC = reproduktory telky). */

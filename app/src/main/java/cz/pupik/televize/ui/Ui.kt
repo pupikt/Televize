@@ -6,6 +6,12 @@ import android.provider.Settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntRect
+import org.json.JSONObject
+import java.io.File
 import cz.pupik.televize.data.Apps
 import cz.pupik.televize.data.Place
 import cz.pupik.televize.data.Prefs
@@ -25,9 +31,9 @@ import kotlinx.coroutines.withContext
 enum class Screen { Home, All, Settings }
 
 /** Souhrn z Domácnosti pro hlavní obrazovku. */
-class House(val rooms: List<Room>, val running: List<String>, val dev: HouseDev? = null)
-/** Co dělají spotřebiče (pro domeček): klima režim, pračka run/pause/done/idle/off, vysavač uklízí, kotel topí. */
-class HouseDev(val kotel: Boolean, val burner: Boolean, val klimaOn: Boolean, val klimaMode: String, val wm: String, val vac: Boolean)
+class House(val rooms: List<Room>, val running: List<String>, val burner: Boolean = false)
+/** Dům na pozadí: který obrázek, kde se svítí (výřezy v 1920×1080), co venku padá (nic/snow/rain/drizzle/storm/fog). */
+class Obraz(val id: String, val img: ImageBitmap, val okna: ImageBitmap?, val sviti: List<IntRect>, val pada: String?)
 class Room(val name: String, val temp: Double?, val hum: Double?)
 
 /** Stav celé obrazovky. */
@@ -59,6 +65,12 @@ class Ui(private val ctx: Context, private val scope: CoroutineScope) {
     var aurora by mutableStateOf(prefs.aurora)
 
     var house by mutableStateOf<House?>(null)
+    var obraz by mutableStateOf<Obraz?>(null)
+    /** Appka, jejíž barvy a velké logo teď zabírají obrazovku (null = je vidět dům). */
+    var brand by mutableStateOf<TvApp?>(null)
+    /** Kolikrát se od otevření hlavní obrazovky hnulo ovladačem – nejdřív má být vidět dům. */
+    var moves by mutableStateOf(0)
+    var resumed by mutableStateOf(false)
 
     var update by mutableStateOf<Release?>(null)
     var updating by mutableStateOf<Float?>(null)
@@ -152,20 +164,59 @@ class Ui(private val ctx: Context, private val scope: CoroutineScope) {
                 )
             }
         } ?: emptyList()
-        // co běží – kromě telky samotné (na tu se právě díváš)
-        val running = o.optJSONArray("devices")?.let { a ->
-            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.takeIf { it.optBoolean("on") }?.optString("text") }
-                .filter { !it.startsWith("Telka") }
-        } ?: emptyList()
-        val dev = o.optJSONObject("house")?.let { d ->
-            val k = d.optJSONObject("klima")
-            HouseDev(
-                kotel = d.optBoolean("kotel"), burner = d.optBoolean("burner"),
-                klimaOn = k?.optBoolean("on") ?: false, klimaMode = k?.optString("mode") ?: "",
-                wm = if (d.isNull("wm")) "off" else d.optString("wm", "off"), vac = d.optBoolean("vac"),
-            )
+        // co se doma děje – krátce, vejde se na jeden řádek
+        val run = ArrayList<String>()
+        o.optJSONObject("wm")?.let { w ->
+            when (w.optInt("mode")) {
+                2 -> run += "Pračka dopere v ${w.optString("end")}"
+                3 -> run += "Pračka stojí v pauze"
+                7 -> run += "Pračka doprala"
+            }
         }
-        house = House(rooms.take(2), running.take(2), dev)
+        if (o.optJSONObject("vac")?.optBoolean("cleaning") == true) run += "Vysavač uklízí"
+        house = House(rooms, run, o.optJSONObject("house")?.optBoolean("burner") ?: false)
+        o.optJSONObject("obraz")?.let { showObraz(it) }
+    }
+
+    private val dum = File(ctx.filesDir, "dum").apply { mkdirs() }
+    private var oknaImg: ImageBitmap? = null
+
+    /** Hned po spuštění ukázat poslední známý obrázek domu, než odpoví server. */
+    suspend fun lastObraz() {
+        if (obraz != null) return
+        val t = withContext(Dispatchers.IO) { runCatching { File(dum, "posledni.json").readText() }.getOrNull() } ?: return
+        runCatching { showObraz(JSONObject(t).put("pada", JSONObject.NULL), offline = true) }
+    }
+
+    /** Domácnost telku odpojila → obrázky domu smazat. */
+    fun forgetObraz() { obraz = null; oknaImg = null; dum.listFiles()?.forEach { it.delete() } }
+
+    private fun picture(name: String, offline: Boolean): ImageBitmap? {
+        val f = File(dum, "$name.webp")
+        if (!f.exists()) {
+            if (offline) return null
+            val b = cz.pupik.televize.night.Link.obraz(ctx, name.substringBefore('-')) ?: return null
+            val tmp = File(dum, "$name.tmp"); tmp.writeBytes(b); tmp.renameTo(f)
+        }
+        val b = BitmapFactory.decodeFile(f.path)
+        if (b == null) f.delete() // poškozený soubor → příště stáhnout znovu
+        return b?.asImageBitmap()
+    }
+
+    private suspend fun showObraz(o: JSONObject, offline: Boolean = false) {
+        val id = o.getString("id"); val v = o.optInt("v", 1)
+        val a = o.optJSONArray("okna")
+        val sviti = (0 until (a?.length() ?: 0)).mapNotNull { i ->
+            a!!.optJSONArray(i)?.let { r -> IntRect(r.getInt(0), r.getInt(1), r.getInt(2), r.getInt(3)) }
+        }
+        val pada = if (o.isNull("pada")) null else o.optString("pada")
+        val key = "$id-$v"
+        val old = obraz
+        if (old != null && old.id == key && old.sviti == sviti && old.pada == pada) return
+        val img = if (old?.id == key) old.img else withContext(Dispatchers.IO) { runCatching { picture(key, offline) }.getOrNull() } ?: return
+        if (oknaImg == null && sviti.isNotEmpty()) oknaImg = withContext(Dispatchers.IO) { runCatching { picture("okna-$v", offline) }.getOrNull() }
+        obraz = Obraz(key, img, oknaImg, sviti, pada)
+        if (!offline) withContext(Dispatchers.IO) { runCatching { File(dum, "posledni.json").writeText(o.toString()) } }
     }
 
     // ---------- aktualizace ----------

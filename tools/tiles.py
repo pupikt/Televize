@@ -121,4 +121,11 @@ glow(t, W * .5, H * 1.1, 300, (245, 140, 60), 110)
 glow(t, W * .2, -10, 230, (90, 80, 240), 70)
 place(t, logo, 0.66)
 finish(t, "oneplay")
+
+# ---------- velká loga na hlavní obrazovku (průhledná, 29. 12. 2026) ----------
+nf = Image.open(os.path.join(SRC, "netflix.png")).convert("RGBA")
+for name, im in (("netflix", nf), ("youtube", under), ("disney", dis), ("oneplay", logo)):
+    im = im.crop(im.getbbox())
+    k = min(860 / im.width, 380 / im.height)
+    im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS).save(os.path.join(OUT, f"logo_{name}.png"), optimize=True)
 print("ok")

@@ -20,16 +20,18 @@ class TvApp(
     val icon: ImageBitmap?,
     /** Barva, kterou aplikace „svítí“ do pozadí, když je vybraná. */
     val tint: Color = Color(0xFF818CF8),
+    /** Velké průhledné logo pro hlavní obrazovku (jen appky z BRANDS). */
+    val logo: ImageBitmap? = null,
 )
 
 /** Vlastní dlaždice z originálních log (tools/tiles.py). */
-private class Brand(val key: String, val art: Int, val tint: Color)
+private class Brand(val key: String, val art: Int, val logo: Int, val tint: Color)
 
 private val BRANDS = listOf(
-    Brand("youtube", R.drawable.tile_youtube, Color(0xFFFF2D55)),
-    Brand("netflix", R.drawable.tile_netflix, Color(0xFFE50914)),
-    Brand("disney", R.drawable.tile_disney, Color(0xFF22B8D6)),
-    Brand("oneplay", R.drawable.tile_oneplay, Color(0xFF5B5BF0)),
+    Brand("youtube", R.drawable.tile_youtube, R.drawable.logo_youtube, Color(0xFFFF2D55)),
+    Brand("netflix", R.drawable.tile_netflix, R.drawable.logo_netflix, Color(0xFFE50914)),
+    Brand("disney", R.drawable.tile_disney, R.drawable.logo_disney, Color(0xFF22B8D6)),
+    Brand("oneplay", R.drawable.tile_oneplay, R.drawable.logo_oneplay, Color(0xFF5B5BF0)),
 )
 
 /** Průměrná (trochu sytější) barva obrázku – pro záři v pozadí. */
@@ -79,7 +81,8 @@ object Apps {
                 }
                 if (brand != null) {
                     val art = runCatching { BitmapFactory.decodeResource(ctx.resources, brand.art).asImageBitmap() }.getOrNull()
-                    out += TvApp(pkg, label, art ?: banner, icon, brand.tint)
+                    val logo = runCatching { BitmapFactory.decodeResource(ctx.resources, brand.logo).asImageBitmap() }.getOrNull()
+                    out += TvApp(pkg, label, art ?: banner, icon, brand.tint, logo)
                 } else {
                     out += TvApp(pkg, label, banner, icon, average(banner ?: icon))
                 }
